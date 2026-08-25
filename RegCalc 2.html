@@ -1,0 +1,854 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="theme-color" content="#0a0c10">
+    <meta name="format-detection" content="telephone=no">
+    <title>Калькулятор фехтования — общий выход в плей-офф</title>
+    <style>
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+        body {
+            background: #0a0c10;
+            font-family: -apple-system, 'Inter', 'Segoe UI', 'Roboto', sans-serif;
+            margin: 0;
+            padding: 12px;
+            color: #eef2ff;
+        }
+        .calculator {
+            max-width: 100%;
+            margin: 0 auto;
+            background: #12151c;
+            border-radius: 24px;
+            padding: 16px;
+            box-shadow: 0 20px 35px -12px rgba(0,0,0,0.6);
+        }
+        @media (max-width: 768px) {
+            .calculator { padding: 12px; }
+            h1 { font-size: 1.4rem; flex-wrap: wrap; }
+            h1 small { font-size: 0.7rem; }
+            .form-grid { grid-template-columns: 1fr; gap: 12px; }
+            input, select { padding: 12px; font-size: 16px; }
+            button { min-height: 44px; width: 100%; }
+            .section-header { flex-direction: column; align-items: stretch; gap: 10px; }
+            .lanes-grid { grid-template-columns: 1fr; }
+            .lane-card { flex-direction: row; justify-content: space-between; }
+            .lane-card input { width: 100px; }
+        }
+        @media (min-width: 769px) {
+            .lanes-grid { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
+            .section-header { flex-direction: row; justify-content: space-between; }
+            button { width: auto; }
+        }
+        h1 { font-weight: 600; color: #ffcd7e; display: flex; align-items: center; gap: 10px; margin-top: 0; }
+        .sub { border-left: 3px solid #ffae42; padding-left: 14px; margin-bottom: 20px; color: #9aa4bf; font-size: 0.85rem; }
+        .sub-formula { margin-top: 10px; font-size: 0.75rem; line-height: 1.6; color: #7a8499; }
+        .sub-formula code { color: #bfc9e0; font-family: inherit; }
+        .form-grid { display: grid; gap: 20px; margin-bottom: 28px; }
+        .field { display: flex; flex-direction: column; gap: 6px; }
+        .field label { font-weight: 500; font-size: 0.85rem; color: #cbd5e6; }
+        input, select {
+            background: #1e232c; border: 1px solid #2d3440; padding: 10px 14px;
+            border-radius: 18px; font-size: 1rem; color: #f0f3fa; outline: none;
+        }
+        input:focus, select:focus { border-color: #ffae42; box-shadow: 0 0 0 2px rgba(255,174,66,0.2); }
+        button {
+            background: #ffae42; border: none; color: #12151c; font-weight: 700;
+            padding: 10px 18px; border-radius: 40px; cursor: pointer; transition: 0.2s;
+            touch-action: manipulation;
+        }
+        button:active { transform: scale(0.97); background: #ff9e20; }
+        button:disabled { opacity: 0.45; cursor: not-allowed; transform: none; }
+        .secondary-btn { background: #2a3140; color: #ffcd7e; }
+        .system-panel, .mixed-settings, .lanes-section, .result-area {
+            background: #0f1119; border-radius: 24px; padding: 16px; margin-bottom: 20px;
+            border: 1px solid #242936;
+        }
+        .info-row { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 12px; }
+        .info-card { background: #181e28; padding: 6px 16px; border-radius: 40px; font-size: 0.85rem; }
+        .lane-card { background: #1a1f2a; border-radius: 20px; padding: 12px; display: flex; align-items: center; gap: 10px; }
+        .lane-card label { font-size: 0.8rem; color: #bfc9e0; }
+        .lane-card input { width: 100%; text-align: center; }
+        .result-area { margin-bottom: 0; padding-top: 4px; }
+        .lane-results { display: flex; flex-wrap: wrap; gap: 12px; margin: 16px 0; }
+        .lane-time { background: #1b212b; border-radius: 60px; padding: 6px 18px; font-family: monospace; }
+        .total-time { font-size: 1.8rem; font-weight: 800; background: #00000033; display: inline-block; padding: 8px 24px; border-radius: 60px; color: #ffcd7e; }
+        .error { color: #ff8a7a; background: #2a1215; padding: 8px 12px; border-radius: 30px; display: none; }
+        .validation-messages { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+        .validation-msg { padding: 8px 12px; border-radius: 16px; font-size: 0.8rem; line-height: 1.4; }
+        .validation-error { color: #ff8a7a; background: #2a1215; border: 1px solid #5c2a2a; }
+        .validation-warning { color: #ffcd7e; background: #2a2415; border: 1px solid #5c4a2a; }
+        .round-breaks-hint { font-size: 0.75rem; color: #7a8499; margin-top: 4px; }
+        .warning-badge { background: #331d1d; border-radius: 30px; padding: 4px 12px; font-size: 0.7rem; margin-left: 12px; }
+        .mixed-settings { display: none; }
+        .section-header { display: flex; align-items: center; margin-bottom: 16px; gap: 12px; flex-wrap: wrap; }
+        .section-header h3 { margin: 0; font-size: 1rem; }
+        .result-title {
+            font-weight: 600; margin-bottom: 16px; color: #ffcd7e;
+            font-size: 1.05rem; padding-bottom: 10px; border-bottom: 1px solid #242936;
+        }
+        .checkbox-field {
+            display: flex; align-items: center; gap: 12px; min-height: 44px;
+            cursor: pointer; padding: 8px 12px; border-radius: 18px;
+            background: #1e232c; border: 1px solid #2d3440;
+        }
+        .checkbox-field:active { background: #252b36; }
+        .checkbox-field input[type="checkbox"] {
+            width: 22px; height: 22px; min-width: 22px; min-height: 22px;
+            margin: 0; accent-color: #ffae42; cursor: pointer; flex-shrink: 0;
+        }
+        .checkbox-field span { flex: 1; }
+    </style>
+</head>
+<body>
+<div class="calculator">
+    <h1>⚔️ Калькулятор номинации <small>фехтование</small></h1>
+    <div class="sub">
+        Расчёт: Н = (Вб × 2,5 × Кб) + (Кб − 1) × Вп<sub>бой</sub> + (Р − 1) × Вп<sub>раунд</sub> + Вн
+        <div class="sub-formula">
+            <code>Вб</code> — время боя · <code>Кб</code> — число боёв ·
+            <code>Вп<sub>бой</sub></code> — перерыв между боями ·
+            <code>Р</code> — число раундов · <code>Вп<sub>раунд</sub></code> — перерыв между раундами ·
+            <code>Вн</code> — награждение
+        </div>
+    </div>
+
+    <div class="form-grid">
+        <div class="field">
+            <label><i>🏛️</i> Система</label>
+            <select id="systemType">
+                <option value="round">Круговая (общая)</option>
+                <option value="swiss">Швейцарская</option>
+                <option value="mixed">Смешанная (группа + плей‑офф)</option>
+            </select>
+        </div>
+        <div class="field" id="participantsField">
+            <label><i>👥</i> Участников (N)</label>
+            <input type="number" id="participants" value="16" step="1" min="2">
+            <div class="round-breaks-hint" id="roundBreaksHint"></div>
+        </div>
+        <div class="field" id="swissRoundsField" style="display: none;">
+            <label><i>🔄</i> Туров (швейцарская)</label>
+            <input type="number" id="swissRounds" value="5" step="1" min="1">
+            <div class="round-breaks-hint" id="swissRoundBreaksHint"></div>
+        </div>
+    </div>
+
+    <div id="mixedSettings" class="mixed-settings">
+        <div class="form-grid">
+            <div class="field">
+                <label><i>📊</i> Размеры групп (через запятую)</label>
+                <input type="text" id="groupSizes" value="5,5,4" placeholder="5,5,4">
+            </div>
+            <div class="field">
+                <label><i>🏅</i> Всего выходит в плей-офф (человек)</label>
+                <input type="number" id="totalAdvanceMixed" value="8" step="1" min="2">
+            </div>
+        </div>
+        <div class="form-grid">
+            <div class="field">
+                <label><i>🏆</i> Сетка плей‑офф</label>
+                <select id="playoffBracket">
+                    <option value="auto">Авто (по числу вышедших)</option>
+                    <option value="128">1/128</option><option value="64">1/64</option>
+                    <option value="32">1/32</option><option value="16">1/16</option>
+                    <option value="8">1/8</option><option value="4">1/4</option><option value="2">1/2</option>
+                </select>
+                <div class="round-breaks-hint">Авто: 2–4 выш. → 1/2 · 5–8 → 1/4 · 9–16 → 1/8 · боёв = вышедшие − 1</div>
+            </div>
+            <label class="field checkbox-field">
+                <input type="checkbox" id="bronzeMatch">
+                <span><i>🥉</i> Бой за бронзу</span>
+            </label>
+        </div>
+        <div class="info-row">
+            <div class="info-card">📊 Всего участников: <strong id="totalParticipantsMixed">0</strong></div>
+            <div class="info-card">🧩 Количество групп: <strong id="groupCountDisplay">0</strong></div>
+        </div>
+        <div id="mixedValidation" class="validation-messages"></div>
+    </div>
+
+    <div class="system-panel">
+        <div class="info-row">
+            <div class="info-card" id="totalBoutsInfo">⚔️ Всего боёв: <strong id="totalBoutsDisplay">0</strong></div>
+            <div class="info-card" id="playoffBoutsInfo" style="display:none;">⚔️ Боёв плей‑офф: <strong id="playoffBoutsDisplay">0</strong></div>
+            <div class="info-card" id="playoffBracketInfo" style="display:none;">🏆 Сетка: <strong id="playoffBracketDisplay">—</strong></div>
+            <div class="info-card" id="playoffRoundsInfo" style="display:none;">🔁 Раундов плей‑офф: <strong id="playoffRoundsDisplay">0</strong></div>
+        </div>
+    </div>
+
+    <div class="form-grid">
+        <div class="field"><label><i>⏱️</i> Время боя T (мин)</label><input type="number" id="fightTime" value="3" step="0.5" min="0.5" inputmode="decimal"></div>
+        <div class="field"><label><i>⏸️</i> Перерыв между боями (мин)</label><input type="number" id="breakBetweenBouts" value="1" step="0.5" min="0" inputmode="decimal"></div>
+        <div class="field"><label><i>🛑</i> Перерыв между раундами (мин)</label><input type="number" id="breakBetweenRounds" value="2" step="0.5" min="0" inputmode="decimal"></div>
+        <div class="field"><label><i>🏆</i> Награждение (мин)</label><input type="number" id="awardTime" value="10" step="1" min="0"></div>
+    </div>
+
+    <!-- Ручное распределение для круговой/швейцарской -->
+    <div id="manualBoutsSection" class="lanes-section" style="display: none;">
+        <div class="section-header">
+            <h3>🎯 ВСЕ БОИ — РАСПРЕДЕЛЕНИЕ ПО ДОРОЖКАМ</h3>
+            <div style="display: flex; gap: 8px;">
+                <button id="distributeAllEvenly" class="secondary-btn">📌 Равномерно</button>
+                <button id="applyAllLanes" class="secondary-btn">Установить кол-во</button>
+            </div>
+        </div>
+        <div class="field"><label>Количество дорожек:</label><input type="number" id="allLanesCount" value="2" min="1"></div>
+        <div id="allLanesContainer" class="lanes-grid"></div>
+        <div class="info-row">
+            <div class="info-card">📦 Сумма боёв: <strong id="sumAllBouts">0</strong></div>
+            <div id="allWarning" class="warning-badge" style="display:none;">⚠️ Сумма ≠ общему числу боёв</div>
+        </div>
+    </div>
+
+    <!-- Смешанная: групповой этап (волны) + плей-офф (ручное) -->
+    <div id="mixedLanesSection" class="lanes-section" style="display: none;">
+        <div class="section-header">
+            <h3>📍 ГРУППОВОЙ ЭТАП (волны)</h3>
+            <button id="applyGroupLanes" class="secondary-btn">Установить кол-во дорожек</button>
+        </div>
+        <div class="field"><label>Дорожек для групп (одновременных групп):</label><input type="number" id="groupLanesCount" value="2" min="1"></div>
+        <div class="info-row">
+            <div class="info-card">📦 Групп в волне: <strong id="maxGroupsPerWave">0</strong></div>
+            <div class="info-card">🌊 Количество волн: <strong id="wavesCount">0</strong></div>
+        </div>
+
+        <div class="lane-group">
+            <div class="section-header">
+                <h3>🏆 ПЛЕЙ‑ОФФ (по раундам сетки)</h3>
+            </div>
+            <div class="field"><label>Дорожек для плей‑офф (параллельно в раунде):</label><input type="number" id="playoffLanesCount" value="2" min="1" inputmode="numeric"></div>
+            <div class="info-row">
+                <div class="info-card">ℹ️ Время считается по раундам сетки, а не суммой боёв на дорожках</div>
+            </div>
+        </div>
+    </div>
+
+    <div style="margin-bottom: 20px;"><button id="calculateBtn" style="width: 100%;">🔥 РАССЧИТАТЬ</button></div>
+
+    <div class="result-area">
+        <div class="result-title">⏳ Результаты</div>
+        <div id="groupResultDetails"></div>
+        <div id="manualTimesList" class="lane-results"></div>
+        <div id="playoffTimesList" class="lane-results"></div>
+        <div id="totalTimeBlock"></div>
+        <div id="calcError" class="error"></div>
+    </div>
+</div>
+
+<script>
+    // ---- DOM элементы ----
+    const systemSelect = document.getElementById('systemType');
+    const participantsInput = document.getElementById('participants');
+    const swissRoundsInput = document.getElementById('swissRounds');
+    const groupSizesInput = document.getElementById('groupSizes');
+    const totalAdvanceMixedInput = document.getElementById('totalAdvanceMixed');
+    const playoffBracketSelect = document.getElementById('playoffBracket');
+    const bronzeMatchCheck = document.getElementById('bronzeMatch');
+    const fightTimeInput = document.getElementById('fightTime');
+    const breakBoutInput = document.getElementById('breakBetweenBouts');
+    const breakRoundInput = document.getElementById('breakBetweenRounds');
+    const awardInput = document.getElementById('awardTime');
+
+    // секции
+    const mixedSettingsDiv = document.getElementById('mixedSettings');
+    const manualSection = document.getElementById('manualBoutsSection');
+    const mixedSection = document.getElementById('mixedLanesSection');
+
+    // отображение статистики
+    const totalBoutsSpan = document.getElementById('totalBoutsDisplay');
+    const playoffBoutsSpan = document.getElementById('playoffBoutsDisplay');
+    const playoffBracketSpan = document.getElementById('playoffBracketDisplay');
+    const playoffRoundsSpan = document.getElementById('playoffRoundsDisplay');
+    const playoffBoutsInfo = document.getElementById('playoffBoutsInfo');
+    const playoffBracketInfo = document.getElementById('playoffBracketInfo');
+    const playoffRoundsInfo = document.getElementById('playoffRoundsInfo');
+    const totalBoutsInfoDiv = document.getElementById('totalBoutsInfo');
+
+    // ручное распределение (круговая/швейцарская)
+    const allLanesCount = document.getElementById('allLanesCount');
+    const applyAllLanes = document.getElementById('applyAllLanes');
+    const distributeAllEvenly = document.getElementById('distributeAllEvenly');
+    const allLanesContainer = document.getElementById('allLanesContainer');
+    const sumAllBoutsSpan = document.getElementById('sumAllBouts');
+    const allWarningSpan = document.getElementById('allWarning');
+    let allLaneBouts = [];
+
+    // смешанная
+    const groupLanesCount = document.getElementById('groupLanesCount');
+    const applyGroupLanes = document.getElementById('applyGroupLanes');
+    const maxGroupsPerWaveSpan = document.getElementById('maxGroupsPerWave');
+    const wavesCountSpan = document.getElementById('wavesCount');
+    const playoffLanesCount = document.getElementById('playoffLanesCount');
+
+    // результаты
+    const groupResultDiv = document.getElementById('groupResultDetails');
+    const manualTimesDiv = document.getElementById('manualTimesList');
+    const playoffTimesDiv = document.getElementById('playoffTimesList');
+    const totalTimeDiv = document.getElementById('totalTimeBlock');
+    const calcErrorDiv = document.getElementById('calcError');
+    const mixedValidationDiv = document.getElementById('mixedValidation');
+    const roundBreaksHint = document.getElementById('roundBreaksHint');
+    const swissRoundBreaksHint = document.getElementById('swissRoundBreaksHint');
+    const calculateBtn = document.getElementById('calculateBtn');
+
+    const STORAGE_KEY = 'regcalc_settings_v1';
+    let saveTimer = null;
+
+    function scheduleSave() {
+        clearTimeout(saveTimer);
+        saveTimer = setTimeout(saveSettings, 300);
+    }
+
+    function saveSettings() {
+        try {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify({
+                systemType: systemSelect.value,
+                participants: participantsInput.value,
+                swissRounds: swissRoundsInput.value,
+                groupSizes: groupSizesInput.value,
+                totalAdvanceMixed: totalAdvanceMixedInput.value,
+                playoffBracket: playoffBracketSelect.value,
+                bronzeMatch: bronzeMatchCheck.checked,
+                fightTime: fightTimeInput.value,
+                breakBetweenBouts: breakBoutInput.value,
+                breakBetweenRounds: breakRoundInput.value,
+                awardTime: awardInput.value,
+                allLanesCount: allLanesCount.value,
+                groupLanesCount: groupLanesCount.value,
+                playoffLanesCount: playoffLanesCount.value,
+                allLaneBouts: allLaneBouts
+            }));
+        } catch (e) { /* localStorage недоступен (режим инкогнито / file://) */ }
+    }
+
+    function loadSettings() {
+        try {
+            const raw = localStorage.getItem(STORAGE_KEY);
+            if (!raw) return false;
+            const data = JSON.parse(raw);
+            if (data.systemType) systemSelect.value = data.systemType;
+            if (data.participants != null) participantsInput.value = data.participants;
+            if (data.swissRounds != null) swissRoundsInput.value = data.swissRounds;
+            if (data.groupSizes != null) groupSizesInput.value = data.groupSizes;
+            if (data.totalAdvanceMixed != null) totalAdvanceMixedInput.value = data.totalAdvanceMixed;
+            if (data.playoffBracket) playoffBracketSelect.value = data.playoffBracket;
+            if (data.bronzeMatch != null) bronzeMatchCheck.checked = !!data.bronzeMatch;
+            if (data.fightTime != null) fightTimeInput.value = data.fightTime;
+            if (data.breakBetweenBouts != null) breakBoutInput.value = data.breakBetweenBouts;
+            if (data.breakBetweenRounds != null) breakRoundInput.value = data.breakBetweenRounds;
+            if (data.awardTime != null) awardInput.value = data.awardTime;
+            if (data.allLanesCount != null) allLanesCount.value = data.allLanesCount;
+            if (data.groupLanesCount != null) groupLanesCount.value = data.groupLanesCount;
+            if (data.playoffLanesCount != null) playoffLanesCount.value = data.playoffLanesCount;
+            if (Array.isArray(data.allLaneBouts) && data.allLaneBouts.length) allLaneBouts = data.allLaneBouts;
+            return true;
+        } catch (e) {
+            return false;
+        }
+    }
+
+    function parseGroupSizes() {
+        let str = groupSizesInput.value.trim();
+        if (!str) return { sizes: [], invalid: false, empty: true };
+        let parts = str.split(',');
+        let sizes = [];
+        let invalid = false;
+        for (let part of parts) {
+            part = part.trim();
+            if (!part) { invalid = true; continue; }
+            let n = parseInt(part, 10);
+            if (isNaN(n) || n < 2) invalid = true;
+            else sizes.push(n);
+        }
+        return { sizes, invalid, empty: false };
+    }
+
+    function getMixedValidation() {
+        const errors = [];
+        const warnings = [];
+        const parsed = parseGroupSizes();
+
+        if (parsed.empty) errors.push('Укажите размеры групп через запятую (например: 5,5,4).');
+        else if (parsed.invalid) errors.push('Некорректные размеры групп: каждая группа — целое число ≥ 2.');
+        else if (parsed.sizes.length === 0) errors.push('Добавьте хотя бы одну группу с 2+ участниками.');
+
+        const totalParticipants = parsed.sizes.reduce((a, b) => a + b, 0);
+        const totalAdvancedRaw = parseInt(totalAdvanceMixedInput.value, 10);
+
+        if (!isNaN(totalAdvancedRaw) && totalAdvancedRaw > totalParticipants && totalParticipants > 0) {
+            errors.push(`В плей-офф не может выйти ${totalAdvancedRaw} человек — всего участников ${totalParticipants}.`);
+        }
+        if (!isNaN(totalAdvancedRaw) && totalAdvancedRaw < 2) {
+            errors.push('В плей-офф должно выходить минимум 2 участника.');
+        }
+
+        if (errors.length === 0) {
+            const d = getMixedData();
+            if (playoffBracketSelect.value !== 'auto') {
+                const chosen = parseInt(playoffBracketSelect.value, 10);
+                const needed = autoBracketSelectValue(d.totalAdvanced);
+                if (chosen < needed) {
+                    errors.push(
+                        `Сетка ${bracketLabelFromSelectValue(chosen)} мала для ${d.totalAdvanced} вышедших — ` +
+                        `нужна минимум ${bracketLabelFromSelectValue(needed)} (${bracketSlotsFromSelectValue(needed)} слотов).`
+                    );
+                } else if (chosen > needed) {
+                    warnings.push(
+                        `Сетка ${bracketLabelFromSelectValue(chosen)} больше необходимой — ` +
+                        `достаточно ${bracketLabelFromSelectValue(needed)} (${bracketSlotsFromSelectValue(needed)} слотов, ${d.playoffBouts} боёв).`
+                    );
+                }
+            }
+            if (d.totalAdvanced < d.sizes.length) {
+                warnings.push('Выходит в плей-офф меньше участников, чем групп — проверьте правила отбора.');
+            }
+        }
+
+        return { errors, warnings };
+    }
+
+    function updateMixedValidationUI() {
+        if (systemSelect.value !== 'mixed') {
+            mixedValidationDiv.innerHTML = '';
+            return;
+        }
+        const { errors, warnings } = getMixedValidation();
+        mixedValidationDiv.innerHTML = [
+            ...errors.map(msg => `<div class="validation-msg validation-error">⚠️ ${msg}</div>`),
+            ...warnings.map(msg => `<div class="validation-msg validation-warning">ℹ️ ${msg}</div>`)
+        ].join('');
+    }
+
+    function updateRoundBreaksHints() {
+        const system = systemSelect.value;
+        roundBreaksHint.textContent = '';
+        swissRoundBreaksHint.textContent = '';
+        if (system === 'round') {
+            const count = getRoundBreaksCount('round');
+            roundBreaksHint.textContent = count > 0
+                ? `Перерывов между раундами в расчёте: ${count} (из N−2)`
+                : '';
+        } else if (system === 'swiss') {
+            const count = getRoundBreaksCount('swiss');
+            swissRoundBreaksHint.textContent = count > 0
+                ? `Перерывов между турами в расчёте: ${count} (из туров−1)`
+                : '';
+        }
+    }
+
+    function validateBeforeCalculate() {
+        const system = systemSelect.value;
+        if (system === 'round' || system === 'swiss') {
+            if (hasBoutMismatch()) {
+                throw new Error('Сумма боёв на дорожках не совпадает с общим числом. Нажмите «Равномерно».');
+            }
+            return;
+        }
+        if (system === 'mixed') {
+            const { errors } = getMixedValidation();
+            if (errors.length) throw new Error(errors[0]);
+        }
+    }
+
+    function clearResults() {
+        manualTimesDiv.innerHTML = '';
+        playoffTimesDiv.innerHTML = '';
+        groupResultDiv.innerHTML = '';
+        totalTimeDiv.innerHTML = '';
+    }
+
+    // Значение в select = знаменатель сетки (2 → 1/2, 4 → 1/4, 8 → 1/8).
+    // Слотов в сетке = значение × 2 (1/2 → 4 слота, 1/4 → 8 слотов).
+    function bracketLabelFromSelectValue(selectValue) {
+        return '1/' + selectValue;
+    }
+
+    function bracketSlotsFromSelectValue(selectValue) {
+        return selectValue * 2;
+    }
+
+    function autoBracketSelectValue(totalAdvanced) {
+        let slots = 4;
+        while (totalAdvanced > slots) slots *= 2;
+        return slots / 2;
+    }
+
+    function getPlayoffRoundBouts(participants, bronze) {
+        let rounds = [];
+        let players = participants;
+        while (players > 1) {
+            let bouts = Math.floor(players / 2);
+            rounds.push(bouts);
+            players = bouts + (players % 2);
+        }
+        if (bronze && rounds.length > 0) rounds[rounds.length - 1] += 1;
+        return rounds;
+    }
+
+    function calculatePlayoffByRounds(totalAdvanced, bronze, lanes, T, breakBout, breakRound) {
+        let rounds = getPlayoffRoundBouts(totalAdvanced, bronze);
+        let L = Math.max(1, lanes);
+        let roundDetails = [];
+        let total = 0;
+        for (let i = 0; i < rounds.length; i++) {
+            let b = rounds[i];
+            let maxOnLane = Math.ceil(b / L);
+            let rt = timeForBouts(maxOnLane, T, breakBout);
+            roundDetails.push({ round: i + 1, bouts: b, maxOnLane, time: rt });
+            total += rt;
+            if (i < rounds.length - 1) total += breakRound;
+        }
+        return { totalTime: total, rounds: roundDetails, roundCount: rounds.length };
+    }
+
+    function getRoundBreaksCount(system) {
+        if (system === 'swiss') {
+            let tours = parseInt(swissRoundsInput.value, 10);
+            if (isNaN(tours) || tours < 1) tours = 1;
+            return Math.max(0, tours - 1);
+        }
+        if (system === 'round') {
+            let N = parseInt(participantsInput.value, 10);
+            if (isNaN(N) || N < 2) N = 2;
+            return Math.max(0, N - 2);
+        }
+        return 0;
+    }
+
+    function ensureEvenDistribution() {
+        const system = systemSelect.value;
+        if (system === 'round' || system === 'swiss') {
+            let expected = getTotalBouts();
+            let sum = allLaneBouts.reduce((a, b) => a + (isNaN(b) ? 0 : b), 0);
+            if (sum !== expected) distributeAllEvenlyFunc();
+        }
+    }
+
+    function hasBoutMismatch() {
+        const system = systemSelect.value;
+        if (system === 'round' || system === 'swiss') {
+            let expected = getTotalBouts();
+            let sum = allLaneBouts.reduce((a, b) => a + (isNaN(b) ? 0 : b), 0);
+            return sum !== expected;
+        }
+        return false;
+    }
+    function formatMinutes(min) {
+        if (isNaN(min) || !isFinite(min)) return "0 мин";
+        let h = Math.floor(min / 60);
+        let m = Math.round(min % 60);
+        if (h === 0) return `${m} мин`;
+        return `${h} ч ${m} мин`;
+    }
+
+    // Время для одного набора боёв (на одной дорожке или в одной группе) по формуле:
+    // время = (T*2.5)*K + breakBout*(K-1)
+    function timeForBouts(bouts, T, breakBout) {
+        if (bouts <= 0) return 0;
+        return (T * 2.5) * bouts + breakBout * (bouts - 1);
+    }
+
+    // Получение общего числа боёв для круговой/швейцарской
+    function getTotalBouts() {
+        const system = systemSelect.value;
+        if (system === 'round') {
+            let N = parseInt(participantsInput.value, 10);
+            if (isNaN(N) || N < 2) N = 2;
+            return N * (N - 1) / 2;
+        } else if (system === 'swiss') {
+            let N = parseInt(participantsInput.value, 10);
+            let tours = parseInt(swissRoundsInput.value, 10);
+            if (isNaN(N) || N < 2) N = 2;
+            if (isNaN(tours) || tours < 1) tours = 1;
+            return Math.floor(N / 2) * tours;
+        }
+        return 0;
+    }
+
+    // Данные для смешанной системы (общий выход)
+    function getMixedData() {
+        let parsed = parseGroupSizes();
+        let sizes = parsed.sizes.length ? parsed.sizes : [2];
+        let groupBoutsArray = sizes.map(m => m * (m - 1) / 2);
+        let totalGroupBouts = groupBoutsArray.reduce((a,b) => a+b, 0);
+        let totalParticipants = sizes.reduce((a,b) => a+b, 0);
+        let totalAdvanced = parseInt(totalAdvanceMixedInput.value, 10);
+        if (isNaN(totalAdvanced) || totalAdvanced < 2) totalAdvanced = 2;
+        totalAdvanced = Math.min(totalAdvanced, totalParticipants);
+        let bracketChoice = playoffBracketSelect.value;
+        let bracketSelectValue = bracketChoice === 'auto'
+            ? autoBracketSelectValue(totalAdvanced)
+            : parseInt(bracketChoice, 10);
+        if (isNaN(bracketSelectValue) || bracketSelectValue < 2) bracketSelectValue = 2;
+        let bracketSlots = bracketSlotsFromSelectValue(bracketSelectValue);
+        let bracketLabel = bracketLabelFromSelectValue(bracketSelectValue);
+        let roundBouts = getPlayoffRoundBouts(totalAdvanced, bronzeMatchCheck.checked);
+        let playoffBouts = roundBouts.reduce((a, b) => a + b, 0);
+        let playoffRounds = roundBouts.length;
+        return {
+            sizes, groupBoutsArray, totalGroupBouts, totalParticipants, totalAdvanced,
+            bracketSelectValue, bracketSlots, bracketLabel, playoffBouts, playoffRounds
+        };
+    }
+
+    // Обновление UI в зависимости от системы
+    function updateSystemUI() {
+        const system = systemSelect.value;
+        document.getElementById('participantsField').style.display = (system === 'mixed') ? 'none' : 'flex';
+        document.getElementById('swissRoundsField').style.display = (system === 'swiss') ? 'flex' : 'none';
+        mixedSettingsDiv.style.display = (system === 'mixed') ? 'block' : 'none';
+        manualSection.style.display = (system === 'round' || system === 'swiss') ? 'block' : 'none';
+        mixedSection.style.display = (system === 'mixed') ? 'block' : 'none';
+
+        if (system === 'mixed') {
+            let d = getMixedData();
+            document.getElementById('totalParticipantsMixed').innerText = d.totalParticipants;
+            document.getElementById('groupCountDisplay').innerText = d.sizes.length;
+            totalBoutsSpan.innerText = d.totalGroupBouts;
+            playoffBoutsSpan.innerText = d.playoffBouts;
+            playoffBracketSpan.innerText = `${d.bracketLabel} (${d.bracketSlots} сл.)`;
+            playoffRoundsSpan.innerText = d.playoffRounds;
+            playoffBoutsInfo.style.display = 'inline-block';
+            playoffBracketInfo.style.display = 'inline-block';
+            playoffRoundsInfo.style.display = 'inline-block';
+            totalBoutsInfoDiv.innerHTML = `⚔️ Групповых боёв: <strong>${d.totalGroupBouts}</strong>`;
+            if (d.totalAdvanced < d.bracketSlots) {
+                playoffBoutsInfo.title = `Полная сетка ${d.bracketLabel} — ${d.bracketSlots - 1} боёв; при ${d.totalAdvanced} вышедших — ${d.playoffBouts} боёв`;
+            } else {
+                playoffBoutsInfo.title = '';
+            }
+            updateMixedValidationUI();
+        } else {
+            mixedValidationDiv.innerHTML = '';
+            let total = getTotalBouts();
+            totalBoutsSpan.innerText = total;
+            playoffBoutsInfo.style.display = 'none';
+            playoffBracketInfo.style.display = 'none';
+            playoffRoundsInfo.style.display = 'none';
+            totalBoutsInfoDiv.innerHTML = `⚔️ Всего боёв: <strong>${total}</strong>`;
+            updateAllSum(total);
+        }
+        updateRoundBreaksHints();
+    }
+
+    // ---- Ручное распределение (круговая/швейцарская) ----
+    function renderAllLanes() {
+        let lanes = parseInt(allLanesCount.value, 10);
+        if (isNaN(lanes) || lanes < 1) lanes = 1;
+        allLanesCount.value = lanes;
+        while (allLaneBouts.length < lanes) allLaneBouts.push(0);
+        while (allLaneBouts.length > lanes) allLaneBouts.pop();
+        allLanesContainer.innerHTML = '';
+        for (let i = 0; i < lanes; i++) {
+            let div = document.createElement('div');
+            div.className = 'lane-card';
+            div.innerHTML = `<label>Дорожка ${i+1}</label><input type="number" class="all-lane" data-idx="${i}" value="${allLaneBouts[i]}" step="1" min="0" inputmode="numeric">`;
+            allLanesContainer.appendChild(div);
+        }
+        document.querySelectorAll('.all-lane').forEach(inp => {
+            inp.addEventListener('input', (e) => {
+                let idx = parseInt(e.target.dataset.idx, 10);
+                let val = parseInt(e.target.value, 10);
+                if (isNaN(val)) val = 0;
+                allLaneBouts[idx] = val;
+                updateAllSum(getTotalBouts());
+                calculate();
+                scheduleSave();
+            });
+        });
+        updateAllSum(getTotalBouts());
+    }
+
+    function updateAllSum(expected) {
+        let sum = allLaneBouts.reduce((a,b)=>a+(isNaN(b)?0:b),0);
+        sumAllBoutsSpan.innerText = sum;
+        allWarningSpan.style.display = (expected !== undefined && sum !== expected) ? 'inline-block' : 'none';
+    }
+
+    function distributeAllEvenlyFunc() {
+        let total = getTotalBouts();
+        let lanes = parseInt(allLanesCount.value, 10);
+        if (isNaN(lanes) || lanes < 1) lanes = 1;
+        if (total <= 0) allLaneBouts.fill(0);
+        else {
+            let base = Math.floor(total / lanes);
+            let rem = total % lanes;
+            for (let i = 0; i < lanes; i++) allLaneBouts[i] = base + (i < rem ? 1 : 0);
+        }
+        renderAllLanes();
+    }
+
+    // ---- Плей-офф для смешанной (расчёт по раундам сетки) ----
+    // ---- Расчёт группового этапа (волны) ----
+    function calculateGroupWaves(T, breakBout, breakRound, groupLanes) {
+        let data = getMixedData();
+        let groupBoutsArray = data.groupBoutsArray;
+        if (groupBoutsArray.length === 0) return { totalTime: 0, waves: [] };
+        let groupTimes = groupBoutsArray.map(b => timeForBouts(b, T, breakBout));
+        let L = Math.max(1, groupLanes);
+        maxGroupsPerWaveSpan.innerText = L;
+        let waves = [];
+        for (let i = 0; i < groupTimes.length; i += L) {
+            let waveGroupTimes = groupTimes.slice(i, i + L);
+            let waveTime = Math.max(...waveGroupTimes);
+            waves.push({ indices: Array.from({length: waveGroupTimes.length}, (_,k) => i+k), time: waveTime });
+        }
+        let totalGroupTime = waves.reduce((s, w) => s + w.time, 0);
+        if (waves.length > 1) totalGroupTime += (waves.length - 1) * breakRound;
+        wavesCountSpan.innerText = waves.length;
+        return { totalTime: totalGroupTime, waves, groupTimes };
+    }
+
+    // ---- Основной расчёт ----
+    function calculate() {
+        calcErrorDiv.style.display = 'none';
+        calculateBtn.disabled = false;
+        try {
+            validateBeforeCalculate();
+
+            let T = parseFloat(fightTimeInput.value);
+            let breakBout = parseFloat(breakBoutInput.value);
+            let breakRound = parseFloat(breakRoundInput.value);
+            let award = parseFloat(awardInput.value);
+            if (isNaN(T) || T <= 0) throw new Error('Время боя должно быть > 0');
+            if (isNaN(breakBout)) breakBout = 0;
+            if (isNaN(breakRound)) breakRound = 0;
+            if (isNaN(award)) award = 0;
+
+            const system = systemSelect.value;
+            manualTimesDiv.innerHTML = '';
+            playoffTimesDiv.innerHTML = '';
+            groupResultDiv.innerHTML = '';
+            let totalNomTime = 0;
+
+            if (system === 'round' || system === 'swiss') {
+                let laneTimes = allLaneBouts.map(b => timeForBouts(b, T, breakBout));
+                let maxTime = laneTimes.length ? Math.max(...laneTimes) : 0;
+                let roundBreaks = getRoundBreaksCount(system) * breakRound;
+                totalNomTime = maxTime + roundBreaks + award;
+                manualTimesDiv.innerHTML = '<div style="margin-bottom:8px;"><strong>⏱️ Время на дорожках:</strong></div>';
+                laneTimes.forEach((t, i) => {
+                    let d = document.createElement('div');
+                    d.className = 'lane-time';
+                    d.innerText = `Дор. ${i+1}: ${formatMinutes(t)}`;
+                    manualTimesDiv.appendChild(d);
+                });
+                totalTimeDiv.innerHTML = `
+                    <div style="border-top:1px solid #2a3140; padding-top:16px;">
+                        <div>📊 Максимум на дорожке: ${formatMinutes(maxTime)}</div>
+                        <div>🔁 Перерывы между раундами: ${formatMinutes(roundBreaks)}</div>
+                        <div>🏅 Награждение: ${formatMinutes(award)}</div>
+                        <div class="total-time">⏱️ ОБЩАЯ ДЛИТЕЛЬНОСТЬ: ${formatMinutes(totalNomTime)}</div>
+                    </div>
+                `;
+            } 
+            else if (system === 'mixed') {
+                let groupLanes = parseInt(groupLanesCount.value, 10);
+                if (isNaN(groupLanes) || groupLanes < 1) groupLanes = 1;
+                let groupRes = calculateGroupWaves(T, breakBout, breakRound, groupLanes);
+                let groupTime = groupRes.totalTime;
+
+                let data = getMixedData();
+                let playoffLanes = parseInt(playoffLanesCount.value, 10);
+                if (isNaN(playoffLanes) || playoffLanes < 1) playoffLanes = 1;
+                let playoffRes = calculatePlayoffByRounds(
+                    data.totalAdvanced,
+                    bronzeMatchCheck.checked,
+                    playoffLanes,
+                    T,
+                    breakBout,
+                    breakRound
+                );
+                let playoffTime = playoffRes.totalTime;
+
+                totalNomTime = groupTime;
+                if (playoffTime > 0) {
+                    totalNomTime += breakRound;
+                    totalNomTime += playoffTime;
+                }
+                totalNomTime += award;
+
+                // Отображение волн
+                if (groupRes.waves.length) {
+                    let html = `<div><strong>🏟️ ГРУППОВОЙ ЭТАП (волны):</strong><br>Дорожек: ${groupLanes}<br>`;
+                    groupRes.waves.forEach((w, idx) => {
+                        let groups = w.indices.map(i => `Гр.${i+1}`).join(', ');
+                        html += `🌊 Волна ${idx+1}: группы ${groups} — ${formatMinutes(w.time)}<br>`;
+                    });
+                    html += `<span style="color:#ffae42;">✅ Общее время групп: ${formatMinutes(groupTime)}</span></div>`;
+                    groupResultDiv.innerHTML = html;
+                }
+
+                // Отображение плей-офф
+                if (playoffRes.rounds.length) {
+                    let html = '<div style="margin-bottom:8px;"><strong>🏆 Плей-офф (по раундам сетки):</strong></div>';
+                    playoffRes.rounds.forEach(r => {
+                        html += `<div class="lane-time">Раунд ${r.round}: ${r.bouts} боя, до ${r.maxOnLane} на дор. — ${formatMinutes(r.time)}</div>`;
+                    });
+                    html += `<div style="margin-top:8px;color:#ffae42;">✅ Общее время плей-офф: ${formatMinutes(playoffTime)}</div>`;
+                    playoffTimesDiv.innerHTML = html;
+                }
+
+                totalTimeDiv.innerHTML = `
+                    <div style="border-top:1px solid #2a3140; padding-top:16px;">
+                        <div>📊 Групповой этап: ${formatMinutes(groupTime)}</div>
+                        <div>🏆 Сетка ${data.bracketLabel} (${data.bracketSlots} сл.), боёв: ${data.playoffBouts} (${data.totalAdvanced} выш.)</div>
+                        <div>📊 Плей-офф: ${formatMinutes(playoffTime)}</div>
+                        <div>🔁 Переход группа → плей-офф: ${formatMinutes(breakRound)}</div>
+                        <div>🏅 Награждение: ${formatMinutes(award)}</div>
+                        <div class="total-time">⏱️ ОБЩАЯ ДЛИТЕЛЬНОСТЬ: ${formatMinutes(totalNomTime)}</div>
+                    </div>
+                `;
+            }
+        } catch(err) {
+            clearResults();
+            calcErrorDiv.style.display = 'block';
+            calcErrorDiv.innerText = 'Ошибка: ' + err.message;
+            calculateBtn.disabled = true;
+        }
+        scheduleSave();
+    }
+
+    // ---- Обработчики событий ----
+    function fullRefresh() {
+        updateSystemUI();
+        if (systemSelect.value === 'round' || systemSelect.value === 'swiss') {
+            ensureEvenDistribution();
+            renderAllLanes();
+        }
+        calculate();
+        scheduleSave();
+    }
+
+    function onSettingsChange() {
+        fullRefresh();
+    }
+
+    systemSelect.addEventListener('change', onSettingsChange);
+    participantsInput.addEventListener('input', onSettingsChange);
+    swissRoundsInput.addEventListener('input', onSettingsChange);
+    groupSizesInput.addEventListener('input', onSettingsChange);
+    totalAdvanceMixedInput.addEventListener('input', onSettingsChange);
+    playoffBracketSelect.addEventListener('change', onSettingsChange);
+    bronzeMatchCheck.addEventListener('change', onSettingsChange);
+    fightTimeInput.addEventListener('input', () => { calculate(); scheduleSave(); });
+    breakBoutInput.addEventListener('input', () => { calculate(); scheduleSave(); });
+    breakRoundInput.addEventListener('input', () => { calculate(); scheduleSave(); });
+    awardInput.addEventListener('input', () => { calculate(); scheduleSave(); });
+    allLanesCount.addEventListener('input', onSettingsChange);
+    groupLanesCount.addEventListener('input', onSettingsChange);
+    applyAllLanes.addEventListener('click', () => { renderAllLanes(); calculate(); scheduleSave(); });
+    distributeAllEvenly.addEventListener('click', () => { distributeAllEvenlyFunc(); calculate(); scheduleSave(); });
+    applyGroupLanes.addEventListener('click', () => { calculate(); scheduleSave(); });
+    playoffLanesCount.addEventListener('input', () => { calculate(); scheduleSave(); });
+    calculateBtn.addEventListener('click', calculate);
+
+    // инициализация
+    loadSettings();
+    if (!allLaneBouts.length) allLaneBouts = [0, 0];
+    fullRefresh();
+</script>
+</body>
+</html>
